@@ -10,6 +10,7 @@ import com.intellij.openapi.util.registry.Registry
 import ru.rzn.gmyasoedov.gmaven.GMavenConstants
 import ru.rzn.gmyasoedov.gmaven.project.externalSystem.notification.OpenGMavenSettingsCallback
 import ru.rzn.gmyasoedov.gmaven.project.externalSystem.notification.ShowFullLogCallback
+import ru.rzn.gmyasoedov.gmaven.server.MavenTaskFailedException
 import ru.rzn.gmyasoedov.gmaven.utils.MavenLog
 
 class GMavenNotificationExtension : ExternalSystemNotificationExtension {
@@ -20,7 +21,7 @@ class GMavenNotificationExtension : ExternalSystemNotificationExtension {
         notificationData: NotificationData, project: Project, externalProjectPath: String, error: Throwable?
     ) {
         printError(error)
-        val e = (if (error is ExternalSystemException) error else null) ?: return
+        val e = (error as? ExternalSystemException) ?: return
         for (fix in e.quickFixes) {
             if (OpenGMavenSettingsCallback.ID == fix) {
                 notificationData.setListener(OpenGMavenSettingsCallback.ID, OpenGMavenSettingsCallback(project))
@@ -35,6 +36,14 @@ class GMavenNotificationExtension : ExternalSystemNotificationExtension {
                 )
             }
         }
+    }
+
+    /**
+     * Failed Maven task: do not create a separate failure node in the Run tool window,
+     * so the root node with the full Maven log stays selected.
+     */
+    override fun isInternalError(error: Throwable): Boolean {
+        return generateSequence(error) { it.cause }.take(10).any { it is MavenTaskFailedException }
     }
 
     private fun printError(error: Throwable?) {
