@@ -104,9 +104,7 @@ fun runTasks(
     processHandler.startAndWait()
     val exitCode = processHandler.exitCode
     if (exitCode != null && exitCode != 0) {
-        val fixId = ShowFullLogCallback.ID
-        val message = GBundle.message("gmaven.notification.task.failed", exitCode.toString(), fixId)
-        throw ExternalSystemException(message, fixId)
+        throw MavenTaskFailedException(exitCode)
     }
 }
 
