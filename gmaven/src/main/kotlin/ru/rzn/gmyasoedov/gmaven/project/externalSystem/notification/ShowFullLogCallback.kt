@@ -4,10 +4,7 @@ import com.intellij.build.BuildContentManager
 import com.intellij.notification.Notification
 import com.intellij.notification.NotificationListener
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.wm.ToolWindow
-import com.intellij.openapi.wm.ToolWindowId
 import com.intellij.openapi.wm.ToolWindowManager
-import com.intellij.ui.content.Content
 import com.intellij.util.ui.UIUtil
 import java.awt.Component
 import javax.swing.JTree
@@ -16,36 +13,26 @@ import javax.swing.event.HyperlinkEvent
 import javax.swing.tree.TreePath
 
 /**
- * Navigates from an error node of the build tree (Run/Build tool window) to the top (root) build node,
+ * Navigates from a sync error node of the build tree (Build tool window) to the top (root) build node,
  * whose console contains the full Maven log.
  */
 class ShowFullLogCallback(private val project: Project) : NotificationListener.Adapter() {
 
     override fun hyperlinkActivated(notification: Notification, e: HyperlinkEvent) {
         if (project.isDisposed) return
-        val toolWindowManager = ToolWindowManager.getInstance(project)
-        val toolWindows = TOOL_WINDOW_IDS.mapNotNull { toolWindowManager.getToolWindow(it) }
+        val toolWindow = ToolWindowManager.getInstance(project)
+            .getToolWindow(BuildContentManager.TOOL_WINDOW_ID) ?: return
+        val contentManager = toolWindow.contentManager
         val source = e.source as? Component
-        // the tab (Run/Debug/Build) where the link was clicked
-        val content = source?.let { findContent(toolWindows, it) }
-            // e.g. link clicked in a balloon notification: use the selected tab of the Build tool window
-            ?: toolWindows.find { it.id == BuildContentManager.TOOL_WINDOW_ID }?.contentManager?.selectedContent
-            ?: return
+        // the tab where the link was clicked, otherwise (e.g. balloon notification) the selected one
+        val content = source?.let { s ->
+            contentManager.contents.find { SwingUtilities.isDescendingFrom(s, it.component) }
+        } ?: contentManager.selectedContent ?: return
         val tree = UIUtil.findComponentOfType(content.component, JTree::class.java) ?: return
-        val contentManager = content.manager
-        if (contentManager != null && contentManager.selectedContent != content) {
+        if (contentManager.selectedContent != content) {
             contentManager.setSelectedContent(content)
         }
         selectMainLogNode(tree)
-    }
-
-    private fun findContent(toolWindows: List<ToolWindow>, source: Component): Content? {
-        for (toolWindow in toolWindows) {
-            toolWindow.contentManager.contents
-                .find { SwingUtilities.isDescendingFrom(source, it.component) }
-                ?.let { return it }
-        }
-        return null
     }
 
     private fun selectMainLogNode(tree: JTree) {
@@ -66,9 +53,5 @@ class ShowFullLogCallback(private val project: Project) : NotificationListener.A
 
     companion object {
         const val ID = "#gmaven_show_full_log"
-
-        private val TOOL_WINDOW_IDS = listOf(
-            ToolWindowId.RUN, ToolWindowId.DEBUG, ToolWindowId.SERVICES, BuildContentManager.TOOL_WINDOW_ID
-        )
     }
 }
