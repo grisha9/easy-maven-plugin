@@ -8,10 +8,13 @@ import ru.rzn.gmyasoedov.maven.plugin.reader.model.MavenProjectContainer
 
 object WslPathTransformer {
     fun transform(mavenResult: MavenMapResult, wslDistribution: WSLDistribution): MavenMapResult {
+        // settings/container may be absent in error results (e.g. GServerUtils.toResult(exception))
         val settings = mavenResult.settings
-        settings.settingsPath = wslDistribution.getWindowsPath(settings.settingsPath)
-        settings.localRepository = wslDistribution.getWindowsPath(settings.localRepository)
-        transform(mavenResult.container, wslDistribution)
+        if (settings != null) {
+            settings.settingsPath = settings.settingsPath?.let { wslDistribution.getWindowsPath(it) }
+            settings.localRepository = settings.localRepository?.let { wslDistribution.getWindowsPath(it) }
+        }
+        mavenResult.container?.let { transform(it, wslDistribution) }
         return mavenResult
     }
 
@@ -26,8 +29,12 @@ object WslPathTransformer {
     private fun transformProjectPath(
         project: MavenProject, wslDistribution: WSLDistribution
     ) {
-        project.filePath = wslDistribution.getWindowsPath(project.filePath)
-        project.basedir = wslDistribution.getWindowsPath(project.basedir)
+        if (project.filePath != null) {
+            project.filePath = wslDistribution.getWindowsPath(project.filePath)
+        }
+        if (project.basedir != null) {
+            project.basedir = wslDistribution.getWindowsPath(project.basedir)
+        }
         if (project.parentFilePath != null) {
             project.parentFilePath = wslDistribution.getWindowsPath(project.parentFilePath)
         }
