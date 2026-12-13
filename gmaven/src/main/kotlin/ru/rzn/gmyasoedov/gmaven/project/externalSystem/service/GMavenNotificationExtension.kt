@@ -10,6 +10,7 @@ import com.intellij.openapi.util.registry.Registry
 import ru.rzn.gmyasoedov.gmaven.GMavenConstants
 import ru.rzn.gmyasoedov.gmaven.project.externalSystem.notification.OpenGMavenSettingsCallback
 import ru.rzn.gmyasoedov.gmaven.project.externalSystem.notification.ShowFullLogCallback
+import ru.rzn.gmyasoedov.gmaven.server.MavenTaskFailedException
 import ru.rzn.gmyasoedov.gmaven.utils.MavenLog
 
 class GMavenNotificationExtension : ExternalSystemNotificationExtension {
@@ -35,6 +36,10 @@ class GMavenNotificationExtension : ExternalSystemNotificationExtension {
                 )
             }
         }
+    }
+
+    override fun isInternalError(error: Throwable): Boolean {
+        return generateSequence(error) { it.cause }.take(10).any { it is MavenTaskFailedException }
     }
 
     private fun printError(error: Throwable?) {

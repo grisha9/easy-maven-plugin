@@ -104,7 +104,7 @@ fun runTasks(
     processHandler.startAndWait()
     val exitCode = processHandler.exitCode
     if (exitCode != null && exitCode != 0) {
-        throw RuntimeException("See full maven log in run tab")
+        throw MavenTaskFailedException(exitCode)
     }
 }
 
