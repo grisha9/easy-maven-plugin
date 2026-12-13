@@ -9,6 +9,7 @@ import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkEx
 import com.intellij.openapi.externalSystem.service.notification.callback.OpenProjectJdkSettingsCallback
 import ru.rzn.gmyasoedov.gmaven.bundle.GBundle
 import ru.rzn.gmyasoedov.gmaven.project.externalSystem.notification.OpenGMavenSettingsCallback
+import ru.rzn.gmyasoedov.gmaven.project.process.BaseMavenCommandLine.Companion.setupDebugParam
 import ru.rzn.gmyasoedov.gmaven.project.process.BaseMavenCommandLine.Companion.setupMavenOpts
 import ru.rzn.gmyasoedov.gmaven.server.GServerRequest
 import ru.rzn.gmyasoedov.gmaven.util.MavenPathUtil.getExtClassesJarPathString
@@ -29,7 +30,7 @@ class WslBaseMavenCommandLine(
     fun getCommandLine(): GeneralCommandLine {
         val commandLine = GeneralCommandLine()
         val javaHomePath = request.settings.javaHome?.let { Path.of(it) } ?: throwWslHomeException()
-        WslPath.getDistributionByWindowsUncPath(javaHomePath.absolutePathString()) ?: throwWslHomeException()
+        if (!isInProjectDistribution(javaHomePath)) throwWslHomeException()
 
         commandLine.environment["JAVA_HOME"] = wslDistribution.getWslPath(javaHomePath)
         val wslExtClassesJarPath = wslDistribution.getWslPath(Path.of(getExtClassesJarPathString()))
@@ -40,19 +41,39 @@ class WslBaseMavenCommandLine(
         )
         setupMavenOpts(request, commandLine)
         setupProjectPath(commandLine, request)
+        setupDebugParam(commandLine, request)
 
         val windowsPath = getExeMavenPath()
-        val mvnDistribution = WslPath.getDistributionByWindowsUncPath(windowsPath.toString())
-        if (mvnDistribution == null) {
+        if (!isInProjectDistribution(windowsPath)) {
             val message = "WSL " + GBundle.message("gmaven.notification.mvn.not.found", OpenGMavenSettingsCallback.ID)
             throw ExternalSystemException(message, OpenGMavenSettingsCallback.ID)
         }
         commandLine.exePath = wslDistribution.getWslPath(windowsPath)!!
         commandLine.workDirectory = workingDirectory.toFile()
         commandLine.isRedirectErrorStream = true
-
-        wslDistribution.patchCommandLine(commandLine, request.taskId.findProject(), WSLCommandLineOptions())
         return commandLine
+    }
+
+    /**
+     * Must be called after ALL parameters and environment variables have been added to [commandLine]:
+     * in non-IJent mode WSL patching rebuilds the parameter list into `wsl.exe ... sh -c "<cmd>"`,
+     * so anything added afterwards would be ignored.
+     */
+    fun patchCommandLine(commandLine: GeneralCommandLine): GeneralCommandLine {
+        // explicit Linux working directory: Windows UNC workDirectory (\\wsl$\...) is not reliably
+        // translated in all launch modes; mvnw relies on cwd to locate .mvn/
+        val options = WSLCommandLineOptions()
+            .setRemoteWorkingDirectory(wslDistribution.getWslPath(workingDirectory))
+        return wslDistribution.patchCommandLine(commandLine, request.taskId.findProject(), options)
+    }
+
+    /**
+     * Checks that [windowsPath] is a WSL UNC path (`\\wsl$\...` or `\\wsl.localhost\...`) of the same distribution
+     * as the project. Otherwise [WSLDistribution.getWslPath] would throw IllegalArgumentException.
+     */
+    private fun isInProjectDistribution(windowsPath: Path): Boolean {
+        val wslPath = WslPath.parseWindowsUncPath(windowsPath.absolutePathString()) ?: return false
+        return wslPath.distributionId.equals(wslDistribution.msId, ignoreCase = true)
     }
 
     private fun throwWslHomeException(): Nothing {
