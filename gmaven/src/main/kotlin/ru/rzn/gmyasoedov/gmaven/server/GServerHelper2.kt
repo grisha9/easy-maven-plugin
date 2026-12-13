@@ -65,6 +65,7 @@ fun getProjectModelWsl(
     setupImportParamsFromSettings(request, commandLine)
 
     printDebugCommandLine(request, commandLine)
+    baseMavenCommandLine.patchCommandLine(commandLine)
     val processHandler = GOSProcessHandler(request, commandLine, processConsumer)
     val result = runMavenImport(processHandler, resultFilePath, request)
     return WslPathTransformer.transform(result, wslDistribution)
@@ -96,10 +97,14 @@ fun runTasks(
     tasks: List<String>,
     processConsumer: ((process: GOSProcessHandler) -> Unit)? = null
 ) {
-    val commandLine = getCommandLine(request)
+    val wsl = MavenPathUtil.getWsl(request.settings)
+    val wslCommandLine = wsl?.let { WslBaseMavenCommandLine(request, it, false) }
+    val commandLine = wslCommandLine?.getCommandLine() ?: BaseMavenCommandLine(request, false).getCommandLine()
 
     setupBaseParamsFromSettings(request, commandLine)
     tasks.forEach { commandLine.addParameter(it) }
+    // WSL patching must be the last step: it rebuilds the parameter list
+    wslCommandLine?.patchCommandLine(commandLine)
 
     val processHandler = GOSProcessHandler(request, commandLine, processConsumer)
     processHandler.startAndWait()
@@ -107,14 +112,6 @@ fun runTasks(
     if (exitCode != null && exitCode != 0) {
         throw MavenTaskFailedException(exitCode)
     }
-}
-
-private fun getCommandLine(request: GServerRequest): GeneralCommandLine {
-    val wsl = MavenPathUtil.getWsl(request.settings)
-    return if (wsl == null)
-        BaseMavenCommandLine(request, false).getCommandLine()
-    else
-        WslBaseMavenCommandLine(request, wsl, false).getCommandLine()
 }
 
 private fun setupBaseParamsFromSettings(request: GServerRequest, commandLine: GeneralCommandLine) {
@@ -225,7 +222,7 @@ private fun getSubTaskArgs(): List<String> {
         val stringValue = Registry.stringValue("gmaven.subtask.args")
         if (StringUtil.isEmptyOrSpaces(stringValue)) return emptyList()
         stringValue.split(",").map { it.trim() }
-    } catch (ignored: Exception) {
+    } catch (_: Exception) {
         emptyList()
     }
 }

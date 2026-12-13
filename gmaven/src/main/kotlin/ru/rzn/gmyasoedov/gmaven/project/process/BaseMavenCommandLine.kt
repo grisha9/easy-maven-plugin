@@ -103,7 +103,7 @@ class BaseMavenCommandLine(private val request: GServerRequest, private val isIm
             return basePath.resolve("mvn.sh")
         }
 
-        private fun setupDebugParam(commandLine: GeneralCommandLine, request: GServerRequest) {
+        fun setupDebugParam(commandLine: GeneralCommandLine, request: GServerRequest) {
             if (Registry.`is`("gmaven.process.jsonPrettyPrinting")) {
                 commandLine.parametersList.addProperty("jsonPrettyPrinting", "true")
             }
