@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [242.15] - 2026-12-13
+
+### Added
+
+- Dependency sources to 'dependency:get' [#77](https://github.com/grisha9/easy-maven-plugin/issues/77)
+- Maven Log navigation to parent [#98](https://github.com/grisha9/easy-maven-plugin/issues/98)
+
+
 ## [242.14] - 2026-01-15
 
 ### Added
