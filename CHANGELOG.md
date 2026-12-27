@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 262.6 - 2026-12-27
+
+### Added
+- WSL improvements [#101](https://github.com/grisha9/easy-maven-plugin/issues/101)
+
 ## 262.5 - 2026-12-06
 
 ### Added
